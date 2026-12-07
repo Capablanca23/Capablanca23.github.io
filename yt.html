@@ -3,7 +3,6 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="referrer" content="strict-origin-when-cross-origin">
 <meta name="author" content="Dr. Ronald F. Rodriguez Espinoza">
 <title>TubeTV · Dr. Ronald F. Rodriguez Espinoza</title>
 <style>
@@ -31,7 +30,6 @@ main{padding:14px 18px 60px}
 .card:hover{transform:translateY(-3px);box-shadow:0 8px 20px rgba(0,0,0,.5)}
 .th{position:relative;padding-bottom:56.25%;background:#000;overflow:hidden;flex-shrink:0}
 .th img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
-.th iframe{position:absolute;inset:0;width:100%;height:100%;border:0}
 .bar{position:absolute;left:0;bottom:0;height:5px;background:var(--ac)}
 .ct{padding:10px 12px 12px;flex:1;display:flex;flex-direction:column;justify-content:space-between}
 .ct b{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;font-size:15px;line-height:1.3;margin-bottom:6px}
@@ -47,8 +45,8 @@ main{padding:14px 18px 60px}
 #player.open{display:flex}
 #stage{flex:1;position:relative;background:#000;min-height:200px;overflow:hidden}
 #stage.audio-mode{height:80px;min-height:80px;flex:none}
-#stage video,#stage iframe,#stage #yt{position:absolute;inset:0;width:100%;height:100%;border:0}
-#stage.audio-mode video,#stage.audio-mode iframe,#stage.audio-mode #yt{opacity:.3}
+#stage video{position:absolute;inset:0;width:100%;height:100%;border:0}
+#stage.audio-mode video{opacity:.3}
 .audio-overlay{position:absolute;inset:0;display:none;align-items:center;justify-content:center;color:var(--ac);font-size:24px;font-weight:bold;pointer-events:none}
 #stage.audio-mode .audio-overlay{display:flex}
 #ctl{background:var(--sf);padding:10px 18px;display:flex;align-items:center;flex-wrap:wrap;gap:6px}
@@ -104,12 +102,13 @@ footer{text-align:center;color:var(--mu);font-size:12px;padding:10px 0 30px}
 'use strict';
 var $=function(s){return document.querySelector(s)};
 var DEF_INST=["https://inv.nadeko.net","https://yewtu.be","https://invidious.nerdvpn.de","https://pipedapi.kavin.rocks","https://pipedapi.adminforge.de"];
-var DEF_CFG={key:"",inst:DEF_INST.join("\n"),mode:"auto",lang:"es-PE"};
+var DEF_CFG={key:"",inst:DEF_INST.join("\n"),mode:"free",lang:"es-PE"};
 function load(k,d){try{var v=JSON.parse(localStorage.getItem("ttv_"+k));return v==null?d:v}catch(e){return d}}
 function save(k,v){try{localStorage.setItem("ttv_"+k,JSON.stringify(v))}catch(e){}}
 var S={hist:load("hist",[]),saved:load("saved",[]),favs:load("favs",[]),cfg:load("cfg",DEF_CFG),res:[],tab:"search"};
 var LOG=[],META={},P=null,cur=null,tick=null,rates=[1,1.25,1.5,2,0.75],ri=0,lastView="search",audioMode=false;
 for(var k in DEF_CFG){if(S.cfg[k]===undefined)S.cfg[k]=DEF_CFG[k]}
+S.cfg.mode="free";
 
 function esc(s){return String(s==null?"":s).replace(/[&<>"]/g,function(c){return{"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]})}
 function fmt(s){s=Math.floor(s||0);var h=Math.floor(s/3600),m=Math.floor(s%3600/60),x=s%60;return(h?h+":"+(m<10?"0":""):"")+m+":"+(x<10?"0":"")+x}
@@ -166,7 +165,7 @@ function card(v,opt){
   META[v.id]={title:v.title,author:v.author};
   var pct=v.dur&&v.t?Math.min(100,v.t/v.dur*100):0;
   return'<div class="card" tabindex="0" data-id="'+v.id+'"'+(opt.start!=null?' data-t="'+opt.start+'"':"")+'>'+
-    '<div class="th" data-th="'+v.id+'"><img loading="lazy" src="'+thumb(v.id)+'" onerror="this.src=\'https://i.ytimg.com/vi/'+v.id+'/mqdefault.jpg\'" alt="">'+(opt.tag?'<div class="tag">'+opt.tag+'</div>':"")+(pct?'<div class="bar" style="width:'+pct+'%"></div>':"")+'</div>'+
+    '<div class="th"><img loading="lazy" src="'+thumb(v.id)+'" onerror="this.src=\'https://i.ytimg.com/vi/'+v.id+'/mqdefault.jpg\'" alt="">'+(opt.tag?'<div class="tag">'+opt.tag+'</div>':"")+(pct?'<div class="bar" style="width:'+pct+'%"></div>':"")+'</div>'+
     '<div class="ct"><b>'+esc(v.title)+'</b><span>'+esc(v.author||"")+(opt.note?" · "+esc(opt.note):"")+'</span></div>'+
     (opt.del?'<button class="x" data-del="'+opt.del+'" data-id="'+v.id+'">✕</button>':"")+'</div>'}
 function list(a,fn,empty){return a.length?'<div class="row">'+a.map(fn).join("")+'</div>':'<div class="msg">'+empty+'</div>'}
@@ -181,12 +180,12 @@ function render(){
 function renderCfg(v){
   var c=S.cfg;
   v.innerHTML='<div class="set">'+
-  '<label>Modo de reproducción</label><select id="c_mode"><option value="auto">Automático: sin anuncios (instancia) y, si falla, YouTube</option><option value="free">Solo sin anuncios (instancia Invidious/Piped)</option><option value="yt">Solo YouTube incrustado (con anuncios)</option></select>'+
+  '<label>Modo de reproducción</label><select id="c_mode"><option value="free">Sin anuncios (instancia Invidious/Piped)</option></select>'+
   '<label>Idioma de la voz</label><select id="c_lang"><option value="es-PE">Español (Perú)</option><option value="es-ES">Español (España)</option><option value="es-MX">Español (México)</option><option value="en-US">English (US)</option></select>'+
   '<label>Clave YouTube Data API v3 (opcional, búsqueda estable)</label><input id="c_key" value="'+esc(c.key)+'" placeholder="AIza…">'+
   '<label>Instancias Invidious / Piped (una por línea, se prueban en orden)</label><textarea id="c_inst">'+esc(c.inst)+'</textarea>'+
   '<button id="c_save" class="pri">Guardar ajustes</button><button id="c_reset">Restaurar instancias</button><button id="c_ref">Buscar instancias activas</button></div>';
-  $("#c_mode").value=c.mode;$("#c_lang").value=c.lang;
+  $("#c_mode").value="free";$("#c_lang").value=c.lang;
 }
 
 /* ---------- Historial / marcas ---------- */
@@ -204,16 +203,13 @@ function toggleFav(){
   save("favs",S.favs);favBtn()}
 function favBtn(){var b=document.querySelector('[data-p="fav"]');if(b)b.textContent=find(S.favs,cur)>=0?"★":"☆"}
 
-/* ---------- Reproductor ---------- */
+/* ---------- Reproductor (solo instancias sin anuncios) ---------- */
 function openVideo(id,start){
   if(start==null||isNaN(start)){var a=S.saved[find(S.saved,id)]||S.hist[find(S.hist,id)];start=a?a.t:0}
   closePlayer(true);cur=id;audioMode=false;$("#stage").classList.remove("audio-mode");
   if(!META[id])META[id]={title:"Cargando…",author:""};
   $("#player").className="open";$("#ptitle").textContent=META[id].title;favBtn();
-  var mode=S.cfg.mode;
-  var useYT=function(){playEmbed(id,start)};
-  if(mode==="yt")return useYT();
-  playFree(id,start,mode==="auto"?useYT:function(){toast("No hay instancia disponible. Cambia a modo Automático.",5000)});
+  playFree(id,start,function(){toast("No hay instancia disponible. Prueba «Buscar instancias activas» en Ajustes.",6000)});
   startTick();setTimeout(function(){$("#ppb").focus()},300);
 }
 function setTitle(id,t,a){if(t){META[id]={title:t,author:a||META[id].author};if(cur===id)$("#ptitle").textContent=t}}
@@ -243,36 +239,6 @@ function playFree(id,start,fallback){
     var p=v.play();if(p&&p.catch)p.catch(function(){})
   },function(){if(cur===stale)fallback()});
 }
-function loadYT(cb){
-  if(window.YT&&YT.Player)return cb();
-  window.onYouTubeIframeAPIReady=cb;
-  if(!document.getElementById("yt-api")){
-    var s=document.createElement("script");s.id="yt-api";s.src="https://www.youtube.com/iframe_api";document.head.appendChild(s);
-  }
-}
-function playEmbed(id,start){
-  toast("Usando YouTube incrustado (con anuncios)",3500);var stale=cur;
-  $("#stage").innerHTML='<div id="yt" style="width:100%;height:100%;"></div><div class="audio-overlay">🎵 Modo Solo Audio</div>';
-  loadYT(function(){
-    if(cur!==stale)return;
-    var origin=location.origin&&location.origin!=="null"?location.origin:"http://localhost";
-    var y=new YT.Player("yt",{host:"https://www.youtube-nocookie.com",videoId:id,width:"100%",height:"100%",
-      playerVars:{autoplay:1,start:Math.floor(start||0),rel:0,modestbranding:1,playsinline:1,iv_load_policy:3,cc_load_policy:0,enablejsapi:1,origin:origin},
-      events:{onReady:function(){try{var d=y.getVideoData();setTitle(id,d.title,d.author)}catch(e){}},
-              onStateChange:function(e){if(e.data===0)touchHist(id,0,y.getDuration());if(e.data===1){try{var d=y.getVideoData();setTitle(id,d.title,d.author)}catch(x){}}},
-              onError:function(e){
-                var m="No se puede reproducir este video.";
-                if(e.data===101||e.data===150)m="El dueño no permite incrustar este video.";
-                else if(e.data===100)m="El video no existe o es privado.";
-                else if(e.data===153)m="Error 153: asegúrate de acceder desde https o http://localhost.";
-                toast(m,6000);
-              }}});
-    P={time:function(){try{return y.getCurrentTime()||0}catch(e){return 0}},dur:function(){try{return y.getDuration()||0}catch(e){return 0}},
-       seek:function(d){try{y.seekTo(Math.max(0,y.getCurrentTime()+d),true)}catch(e){}},
-       toggle:function(){try{y.getPlayerState()===1?y.pauseVideo():y.playVideo()}catch(e){}},rate:function(r){try{y.setPlaybackRate(r)}catch(e){}},kill:function(){try{y.destroy()}catch(e){}},
-       el:$("#yt")};
-  });
-}
 function startTick(){
   clearInterval(tick);var n=0;
   tick=setInterval(function(){if(!P||!cur)return;var t=P.time();$("#ptime").textContent=fmt(t)+(P.dur()?" / "+fmt(P.dur()):"");
@@ -290,28 +256,11 @@ function pctl(a){
   if(a==="fs"){var st=$("#stage");if(document.fullscreenElement){document.exitFullscreen()}else if(st.requestFullscreen){st.requestFullscreen()}return}
   if(a==="copy"){if(cur){var url="https://youtu.be/"+cur;if(navigator.clipboard){navigator.clipboard.writeText(url).then(function(){toast("🔗 Enlace copiado: "+url)},function(){toast("No se pudo copiar")})}else{toast(url,5000)}}return}
   if(a==="audio"){audioMode=!audioMode;$("#stage").classList.toggle("audio-mode",audioMode);toast(audioMode?"🎵 Modo Solo Audio":"Modo video normal",2000);return}
-  if(a==="q"){toast("La calidad se gestiona en el reproductor nativo o en el menú de YouTube.",4000);return}
+  if(a==="q"){toast("La calidad la define la instancia; se usa la mejor disponible.",4000);return}
   if(!P)return;
   if(a==="rw")P.seek(-10);if(a==="ff")P.seek(10);if(a==="pp")P.toggle();
   if(a==="rate"){ri=(ri+1)%rates.length;P.rate(rates[ri]);document.querySelector('[data-p="rate"]').textContent=rates[ri]+"×"}
 }
-
-/* ---------- Vista previa al pasar el mouse ---------- */
-var hoverTimer=null,hoverId=null;
-document.addEventListener("mouseover",function(e){
-  var th=e.target.closest?e.target.closest(".th[data-th]"):null;
-  if(!th)return;var id=th.getAttribute("data-th");
-  if(hoverId===id)return;hoverId=id;clearTimeout(hoverTimer);
-  hoverTimer=setTimeout(function(){
-    if(!document.body.contains(th)||hoverId!==id)return;
-    th.innerHTML='<iframe src="https://www.youtube-nocookie.com/embed/'+id+'?autoplay=1&mute=1&controls=0&modestbranding=1&rel=0&iv_load_policy=3" allow="autoplay; encrypted-media" allowfullscreen referrerpolicy="strict-origin-when-cross-origin"></iframe>';
-  },900);
-});
-document.addEventListener("mouseout",function(e){
-  var th=e.target.closest?e.target.closest(".th[data-th]"):null;
-  if(!th)return;var id=th.getAttribute("data-th");
-  if(hoverId===id){hoverId=null;clearTimeout(hoverTimer)}
-});
 
 /* ---------- Eventos ---------- */
 document.addEventListener("click",function(e){
@@ -322,7 +271,7 @@ document.addEventListener("click",function(e){
   var tb=t.closest&&t.closest("#tabs button");if(tb){setTab(tb.getAttribute("data-tab"));render();return}
   var p=t.closest&&t.closest("[data-p]");if(p){pctl(p.getAttribute("data-p"));return}
   if(t.id==="clr"){if(confirm("¿Borrar todo el historial?")){S.hist=[];save("hist",[]);render()}}
-  if(t.id==="c_save"){S.cfg={mode:$("#c_mode").value,lang:$("#c_lang").value,key:$("#c_key").value.replace(/\s/g,""),inst:$("#c_inst").value};save("cfg",S.cfg);toast("Ajustes guardados")}
+  if(t.id==="c_save"){S.cfg={mode:"free",lang:$("#c_lang").value,key:$("#c_key").value.replace(/\s/g,""),inst:$("#c_inst").value};save("cfg",S.cfg);toast("Ajustes guardados")}
   if(t.id==="c_ref"){toast("Buscando…");refreshInsts(function(ok){if(ok){$("#c_inst").value=S.cfg.inst;toast("Instancias actualizadas")}else toast("No se pudo obtener la lista",4000)})}
   if(t.id==="c_reset"){$("#c_inst").value=DEF_INST.join("\n")}
 });
